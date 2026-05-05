@@ -23,6 +23,16 @@ CORPUS = load_corpus()
 
 QA_DEADLINE_SECONDS = float(os.environ.get("CSKB_QA_DEADLINE_SECONDS", "60.0"))
 
+# Inject corpus stats into every template so the base footer can render them
+# without each handler having to pass them. The PDF-indexed count can change as
+# soon as corpus files do, but reload picks up new module state, so this matches
+# the rest of the app's "compute once at import" model.
+templates.env.globals["site_post_count"] = len(CORPUS.posts)
+templates.env.globals["site_paper_count"] = len(CORPUS.papers_by_key)
+templates.env.globals["site_pdf_indexed_count"] = sum(
+    1 for p in CORPUS.papers_by_key.values() if p.full_text
+)
+
 
 def _paperclip_available() -> bool:
     return shutil.which("paperclip") is not None

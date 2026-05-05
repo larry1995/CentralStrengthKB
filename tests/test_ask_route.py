@@ -165,6 +165,35 @@ def test_home_has_question_form(client):
     assert "Ask the corpus a question" in r.text
 
 
+def test_home_stats_line_shows_pdf_indexed_count_from_corpus(client):
+    """Hero stats line is dynamic: it must include the live pdf_indexed_count
+    so users can see how many of the verified papers have full-text indexed."""
+    import app.main as main_mod
+
+    expected = sum(1 for p in main_mod.CORPUS.papers_by_key.values() if p.full_text)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "with full text indexed" in r.text
+    assert f"{expected} with full text indexed" in r.text
+
+
+def test_base_footer_shows_corpus_stats_on_every_page(client):
+    """Footer is in _base.html and renders on every templated page. The three
+    stats (post count, paper count, PDF-indexed count) must reflect the live
+    corpus, not hardcoded 12/58/34. Verify on a non-home page."""
+    import app.main as main_mod
+
+    expected_pdfs = sum(1 for p in main_mod.CORPUS.papers_by_key.values() if p.full_text)
+    expected_posts = len(main_mod.CORPUS.posts)
+    expected_papers = len(main_mod.CORPUS.papers_by_key)
+    # /search renders _base.html and is reachable without paperclip.
+    r = client.get("/search", params={"q": "x"})
+    assert r.status_code == 200
+    assert f"{expected_posts} posts" in r.text
+    assert f"{expected_papers} verified papers" in r.text
+    assert f"{expected_pdfs} with full text indexed" in r.text
+
+
 def test_ask_post_pipeline_called_with_question_and_corpus(client):
     fake = QAResult(question="anything", results=[])
     with patch("app.main.qa_pipeline", return_value=fake) as mock_pipe:
