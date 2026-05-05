@@ -1,6 +1,12 @@
 {% extends "_base.html" %}
 {% block title %}CentralStrengthKB — query lifting/nutrition/supplements evidence{% endblock %}
 {% block content %}
+{% if paperclip_available is defined and not paperclip_available %}
+<div class="degraded-banner">
+  <strong>paperclip unavailable — Q&amp;A disabled.</strong>
+  Local search and browse still work. Install the paperclip CLI and restart to re-enable <code>/ask</code>.
+</div>
+{% endif %}
 <section class="hero">
   <h1>Query the lifting evidence base</h1>
   <p class="lede">{{ post_count }} evidence-based posts · {{ paper_count }} verified primary papers · search by topic, claim, author, or DOI.</p>

@@ -27,5 +27,5 @@ def pytest_collection_modifyitems(config, items):
         reason="../ContentPrinter corpus data not present (set CSKB_CORPUS_ROOT or clone the sibling repo)"
     )
     for item in items:
-        if "test_ask_route" in item.nodeid or "test_ask_live" in item.nodeid:
+        if any(name in item.nodeid for name in ("test_ask_route", "test_ask_live", "test_healthz")):
             item.add_marker(skip_marker)

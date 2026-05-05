@@ -1,6 +1,7 @@
 """CSKB query interface — FastAPI + Jinja2 server-rendered HTML."""
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
@@ -20,6 +21,18 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 CORPUS = load_corpus()
 
 
+def _paperclip_available() -> bool:
+    return shutil.which("paperclip") is not None
+
+
+def _pdf_indexed_count() -> int:
+    return sum(1 for p in CORPUS.papers_by_key.values() if p.full_text)
+
+
+def _pdf_persisted_count() -> int:
+    return sum(1 for p in CORPUS.papers_by_key.values() if p.persisted_path)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     return templates.TemplateResponse(
@@ -29,6 +42,8 @@ def home(request: Request):
             "posts_by_category": CORPUS.posts_by_category,
             "post_count": len(CORPUS.posts),
             "paper_count": len(CORPUS.papers_by_key),
+            "paperclip_available": _paperclip_available(),
+            "pdf_indexed_count": _pdf_indexed_count(),
         },
     )
 
@@ -162,4 +177,7 @@ def healthz():
         "post_count": len(CORPUS.posts),
         "paper_count": len(CORPUS.papers_by_key),
         "corpus_root": str(CORPUS_ROOT),
+        "paperclip_available": _paperclip_available(),
+        "pdf_indexed_count": _pdf_indexed_count(),
+        "pdf_persisted_count": _pdf_persisted_count(),
     }
