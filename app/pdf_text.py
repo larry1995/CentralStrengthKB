@@ -22,6 +22,11 @@ _WHITESPACE_RUN = re.compile(r"\s+")
 
 CACHE_PATH = Path(__file__).resolve().parent.parent / ".cache" / "pdf_text_cache.json"
 
+# Module-level singleton: the on-disk cache is read at most once per process
+# (lazy on first extract_pdf_text call). Without this, indexing 58 papers at
+# corpus load means 58 sequential reads + json.loads of a multi-MB blob.
+_CACHE: dict[str, dict] | None = None
+
 
 def _normalize(text: str) -> str:
     text = _HYPHEN_NEWLINE.sub("", text)
@@ -29,7 +34,7 @@ def _normalize(text: str) -> str:
     return text.strip().lower()
 
 
-def _load_cache() -> dict[str, dict]:
+def _read_cache_from_disk() -> dict[str, dict]:
     if not CACHE_PATH.exists():
         return {}
     try:
@@ -39,12 +44,27 @@ def _load_cache() -> dict[str, dict]:
         return {}
 
 
+def _get_cache() -> dict[str, dict]:
+    """Lazy in-memory singleton. Disk read happens once per process."""
+    global _CACHE
+    if _CACHE is None:
+        _CACHE = _read_cache_from_disk()
+    return _CACHE
+
+
 def _save_cache(cache: dict[str, dict]) -> None:
     try:
         CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         CACHE_PATH.write_text(json.dumps(cache), encoding="utf-8")
     except OSError as e:
         logger.warning("pdf cache write failed: %s", e)
+
+
+def _reset_cache_for_tests() -> None:
+    """Force the next _get_cache() to re-read from disk. Tests that monkeypatch
+    CACHE_PATH between cases must call this so the singleton picks up the new path."""
+    global _CACHE
+    _CACHE = None
 
 
 def _extract_uncached(path: Path) -> str:
@@ -83,7 +103,7 @@ def extract_pdf_text(path: Path) -> str:
     if not path.exists():
         return _extract_uncached(path)  # logs warning, returns ""
 
-    cache = _load_cache()
+    cache = _get_cache()
     abs_key = str(path.resolve())
     stat = path.stat()
     fingerprint = {"mtime": stat.st_mtime, "size": stat.st_size}
