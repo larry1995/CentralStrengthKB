@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .corpus import CORPUS_ROOT, load_corpus
+from .corpus import CORPUS_ROOT, PAPER_TYPE_BADGE_LABELS, load_corpus
 from .qa import qa_pipeline, score_local_candidates_with_breakdown
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -47,6 +47,7 @@ def home(request: Request):
             "paper_count": len(CORPUS.papers_by_key),
             "paperclip_available": _paperclip_available(),
             "pdf_indexed_count": _pdf_indexed_count(),
+            "paper_type_badge_labels": PAPER_TYPE_BADGE_LABELS,
         },
     )
 

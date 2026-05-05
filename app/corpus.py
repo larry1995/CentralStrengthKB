@@ -60,6 +60,23 @@ class Paper:
         return self.pmid or self.doi.replace("/", "_")
 
 
+# Compact display labels for the home-page paper-type badge. Anything not in
+# this map falls back to its raw type string. Order chosen so that the most
+# evidence-grade-relevant types (meta-analysis > systematic-review > RCT)
+# sort first when ties happen at equal counts; the dict insertion order below
+# IS the tiebreaker order used by Post.type_summary.
+PAPER_TYPE_BADGE_LABELS: dict[str, str] = {
+    "meta-analysis": "MA",
+    "systematic-review": "SR",
+    "RCT": "RCT",
+    "observational": "obs",
+    "review": "review",
+    "narrative-review": "narr",
+    "mechanistic": "mech",
+    "position-stand": "pos",
+}
+
+
 @dataclass
 class Post:
     slug: str
@@ -70,6 +87,26 @@ class Post:
     ref_count: int
     png_path: str
     papers: list[Paper] = field(default_factory=list)
+
+    @property
+    def type_summary(self) -> list[tuple[str, int]]:
+        """Cited-paper type counts in display order: count desc, then by the
+        evidence-grade order in PAPER_TYPE_BADGE_LABELS (MA > SR > RCT > …),
+        then alphabetical for any unknown type. Used by the home-page badge."""
+        counts: dict[str, int] = {}
+        for paper in self.papers:
+            counts[paper.type] = counts.get(paper.type, 0) + 1
+        order = list(PAPER_TYPE_BADGE_LABELS.keys())
+
+        def _rank(t: str) -> int:
+            return order.index(t) if t in order else len(order)
+
+        return sorted(counts.items(), key=lambda kv: (-kv[1], _rank(kv[0]), kv[0]))
+
+    @property
+    def has_pdf(self) -> bool:
+        """True if any cited paper has indexed full-text. Used by the PDF badge."""
+        return any(paper.full_text for paper in self.papers)
 
 
 @dataclass

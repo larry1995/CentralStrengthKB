@@ -300,3 +300,91 @@ def test_papers_by_key_no_collision_no_warning(tmp_path, monkeypatch, caplog):
     assert len(c.papers_by_key) == 2
     warnings = [r for r in caplog.records if "papers_by_key collision" in r.message]
     assert warnings == []
+
+
+# Post.type_summary + Post.has_pdf — home-page badge inputs ------------------
+
+def test_post_type_summary_orders_ties_by_grade_then_count_desc(corpus):
+    # post_c cites observational(1), narrative-review(1), meta-analysis(1) in fixture.
+    # All counts are 1; ties resolved by PAPER_TYPE_BADGE_LABELS insertion order:
+    # meta-analysis (rank 0) > observational (rank 3) > narrative-review (rank 5).
+    summary = corpus.posts["post_c"].type_summary
+    assert summary == [
+        ("meta-analysis", 1),
+        ("observational", 1),
+        ("narrative-review", 1),
+    ]
+
+
+def test_post_type_summary_count_dominates_evidence_grade_order(corpus):
+    # post_a: RCT(1) + meta-analysis(1) → tie at count=1, MA > RCT by grade.
+    summary = corpus.posts["post_a"].type_summary
+    assert summary == [("meta-analysis", 1), ("RCT", 1)]
+
+
+def test_post_type_summary_higher_count_wins_over_grade_order():
+    """A 5x observational post should still surface 'observational' first
+    even though it's a lower grade than RCT — count beats grade."""
+    from app.corpus import Paper, Post
+
+    p1 = Paper(slug="x", ref_num=1, category="c", title="t1", first_author="a",
+               year=2024, journal="j", doi="10.1/p1", pmid="1", type="RCT", status="ok")
+    obs = [Paper(slug="x", ref_num=i, category="c", title=f"t{i}", first_author="a",
+                 year=2024, journal="j", doi=f"10.1/p{i}", pmid=str(i), type="observational",
+                 status="ok") for i in range(2, 7)]
+    post = Post(slug="x", category="c", title="t", en_draft="", zh_draft="",
+                ref_count=6, png_path="", papers=[p1] + obs)
+    summary = post.type_summary
+    # observational=5 first (count beats grade), then RCT=1.
+    assert summary[0] == ("observational", 5)
+    assert summary[1] == ("RCT", 1)
+
+
+def test_post_type_summary_empty_for_post_with_no_papers():
+    from app.corpus import Post
+
+    empty = Post(slug="e", category="c", title="t", en_draft="", zh_draft="",
+                 ref_count=0, png_path="", papers=[])
+    assert empty.type_summary == []
+    assert empty.has_pdf is False
+
+
+def test_post_has_pdf_true_when_any_paper_has_full_text(corpus_ft):
+    # post_a's p1 + p2 both have full_text in the with_full_text fixture.
+    assert corpus_ft.posts["post_a"].has_pdf is True
+
+
+def test_post_has_pdf_false_when_no_paper_has_full_text(corpus):
+    # Default fixture has no full_text on any paper.
+    assert corpus.posts["post_a"].has_pdf is False
+
+
+def test_paper_type_badge_labels_cover_all_corpus_types_seen_in_fixture(corpus):
+    """Guard: every paper type used by the synthetic fixture is mapped to a
+    label so the home badge never shows a raw enum string for fixture data."""
+    from app.corpus import PAPER_TYPE_BADGE_LABELS
+
+    fixture_types = {p.type for post in corpus.posts.values() for p in post.papers}
+    missing = fixture_types - PAPER_TYPE_BADGE_LABELS.keys()
+    assert not missing, f"PAPER_TYPE_BADGE_LABELS missing entries for: {sorted(missing)}"
+
+
+# Real-corpus full-text presence — guards the badge meaning -------------------
+
+def test_real_corpus_has_at_least_one_post_with_indexed_pdf():
+    """If load_corpus() ever stops indexing PDFs, the home-page PDF badge
+    becomes a constant 'no PDF' for every post — silently misleading. This
+    test fails loudly if no post has full_text on any paper."""
+    import os
+    from pathlib import Path
+
+    from app.corpus import load_corpus
+
+    # Skip when sibling corpus isn't present (mirrors conftest's skip-guard).
+    root = Path(os.environ.get("CSKB_CORPUS_ROOT", "../ContentPrinter")).resolve()
+    if not (root / "audits" / "literature_candidates_2026-05-04.json").exists():
+        pytest.skip("../ContentPrinter corpus data not present")
+
+    c = load_corpus()
+    posts_with_pdf = [p for p in c.posts.values() if p.has_pdf]
+    assert posts_with_pdf, "expected at least one post with an indexed PDF; the badge would otherwise be meaningless"

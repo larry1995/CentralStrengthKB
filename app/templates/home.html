@@ -30,6 +30,18 @@
       <li>
         <a href="/posts/{{ p.slug }}">{{ p.title }}</a>
         <span class="meta">{{ p.papers | length }} refs</span>
+        {% set summary = p.type_summary %}
+        {% if summary %}
+        <span class="type-badges">
+          {%- for t, n in summary -%}
+            {%- if not loop.first %} · {% endif -%}
+            <span class="type-badge type-{{ t }}">{{ n }} {{ paper_type_badge_labels.get(t, t) }}</span>
+          {%- endfor -%}
+        </span>
+        {% endif %}
+        {% if p.has_pdf %}
+        <span class="pdf-badge" title="At least one cited paper has indexed full-text PDF">● PDF</span>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
