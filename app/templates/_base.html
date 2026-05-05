@@ -11,6 +11,8 @@
     <a class="brand" href="/">CentralStrengthKB</a>
     <form class="searchbar" action="/search" method="get">
       <input type="search" name="q" placeholder="Search posts and papers…" value="{{ q or '' }}" autocomplete="off" />
+      {% if category %}<input type="hidden" name="category" value="{{ category }}" />{% endif %}
+      {% if paper_type %}<input type="hidden" name="paper_type" value="{{ paper_type }}" />{% endif %}
       <button type="submit">Search</button>
     </form>
   </header>
