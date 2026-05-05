@@ -72,21 +72,50 @@ class Corpus:
     papers_by_key: dict[str, Paper]
     posts_by_category: dict[str, list[Post]]
 
-    def search(self, q: str) -> tuple[list[Post], list[Paper]]:
-        if not q:
+    @property
+    def available_categories(self) -> list[str]:
+        return sorted(self.posts_by_category.keys())
+
+    @property
+    def available_paper_types(self) -> list[str]:
+        return sorted({p.type for p in self.papers_by_key.values()})
+
+    def search(
+        self,
+        q: str = "",
+        category: str | None = None,
+        paper_type: str | None = None,
+    ) -> tuple[list[Post], list[Paper]]:
+        q = (q or "").strip()
+        if not q and category is None and paper_type is None:
             return [], []
-        ql = q.lower()
-        matched_posts = []
-        for post in self.posts.values():
-            hay = " ".join([post.title, post.slug, post.en_draft, post.zh_draft]).lower()
-            if ql in hay:
-                matched_posts.append(post)
-        matched_papers = []
-        for paper in self.papers_by_key.values():
-            hay = f"{paper.title} {paper.first_author} {paper.journal} {paper.year} {paper.doi}".lower()
-            if ql in hay:
-                matched_papers.append(paper)
-        return matched_posts, matched_papers
+
+        candidate_posts = list(self.posts.values())
+        candidate_papers = list(self.papers_by_key.values())
+
+        if q:
+            ql = q.lower()
+            candidate_posts = [
+                p for p in candidate_posts
+                if ql in " ".join([p.title, p.slug, p.en_draft, p.zh_draft]).lower()
+            ]
+            candidate_papers = [
+                p for p in candidate_papers
+                if ql in f"{p.title} {p.first_author} {p.journal} {p.year} {p.doi}".lower()
+            ]
+
+        if category is not None:
+            candidate_posts = [p for p in candidate_posts if p.category == category]
+            candidate_papers = [p for p in candidate_papers if p.category == category]
+
+        if paper_type is not None:
+            candidate_posts = [
+                p for p in candidate_posts
+                if any(paper.type == paper_type for paper in p.papers)
+            ]
+            candidate_papers = [p for p in candidate_papers if p.type == paper_type]
+
+        return candidate_posts, candidate_papers
 
 
 _DRAFT_HEADER_RE = re.compile(r"^##\s+(\d+)\s*[\.\-—–]\s*(.+?)(?:\s*\(([\w_]+)\))?\s*$")
