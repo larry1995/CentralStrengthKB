@@ -228,3 +228,78 @@ def test_ask_get_empty_q_with_q_param_shows_hint(client):
     # Bare landing — no q in query string at all → no hint
     r_landing = client.get("/ask")
     assert "Please enter a question" not in r_landing.text
+
+
+# --- /ask?debug=1 local-scoring breakdown ----------------------------------
+
+def test_ask_get_debug_renders_breakdown_section(client):
+    """GET /ask?q=…&debug=1 should render the debug-breakdown section."""
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake):
+        r = client.get("/ask", params={"q": "creatine", "debug": "1"})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" in r.text
+
+
+def test_ask_get_without_debug_omits_breakdown_section(client):
+    """No `debug=1` → no debug section even when q is set."""
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake):
+        r = client.get("/ask", params={"q": "creatine"})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+
+
+def test_ask_post_debug_renders_breakdown_section(client):
+    """POST /ask?debug=1 (form-submitted from a curl/script) should also render
+    the debug section, since it shares the same pipeline + template."""
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake):
+        r = client.post("/ask?debug=1", data={"q": "creatine"})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" in r.text
+
+
+def test_ask_debug_breakdown_uses_top_10(client):
+    """The debug section asks score_local_candidates_with_breakdown for n=10 so
+    operators see the same set Stage B (verify) gets — not a longer or shorter list."""
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake), \
+         patch("app.main.score_local_candidates_with_breakdown", return_value=[]) as mock_break:
+        client.get("/ask", params={"q": "creatine", "debug": "1"})
+    args, kwargs = mock_break.call_args
+    # Called as score_local_candidates_with_breakdown(CORPUS, question, n=10)
+    assert args[1] == "creatine"
+    assert kwargs.get("n") == 10
+
+
+def test_debug_section_never_leaks_into_empty_render_paths(client):
+    """Regression for the Jinja `is not none` vs Undefined gotcha: the template
+    guard only suppresses the debug block when `debug_breakdown` is explicitly
+    None. Every empty-render branch (bare landing, empty GET q, empty POST q)
+    MUST pass `debug_breakdown=None` so the heading never accidentally appears."""
+    # 1. Bare landing — no q in query string.
+    r = client.get("/ask")
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+    # 2. GET with empty q (form submitted empty).
+    r = client.get("/ask", params={"q": ""})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+    # 3. GET with whitespace-only q.
+    r = client.get("/ask", params={"q": "   "})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+    # 4. POST with empty q.
+    r = client.post("/ask", data={"q": ""})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+    # 5. POST with empty q AND debug=1 — debug should still NOT render because
+    #    there's no question to score.
+    r = client.post("/ask?debug=1", data={"q": ""})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text
+    # 6. GET with empty q AND debug=1 — same: no question, no debug block.
+    r = client.get("/ask", params={"q": "", "debug": "1"})
+    assert r.status_code == 200
+    assert "Debug: local-scoring breakdown" not in r.text

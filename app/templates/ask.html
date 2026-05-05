@@ -71,4 +71,39 @@
     {% endif %}
   </section>
 {% endif %}
+
+{% if debug_breakdown is not none %}
+<section class="debug-breakdown">
+  <details open>
+    <summary>Debug: local-scoring breakdown ({{ debug_breakdown | length }} candidates)</summary>
+    <p class="meta">Stage A scoring rule: keyword in title=2, in author=2, in journal=1, in PDF full-text=1. Each keyword counted once per field. Top 10 here are the same papers Stage B (paperclip verify) receives.</p>
+    {% if debug_breakdown %}
+      {% for paper, breakdown in debug_breakdown %}
+      <article class="debug-paper">
+        <h4>[{{ loop.index }}] {{ paper.first_author }} {{ paper.year }} — {{ paper.title }} <span class="debug-score">total={{ breakdown['_total'] }}</span></h4>
+        <table class="debug-table">
+          <thead>
+            <tr><th>keyword</th><th>title</th><th>author</th><th>journal</th><th>fulltext</th><th>score</th></tr>
+          </thead>
+          <tbody>
+            {% for kw, hits in breakdown.items() if kw != '_total' %}
+            <tr>
+              <td><code>{{ kw }}</code></td>
+              <td>{{ hits['title'] }}</td>
+              <td>{{ hits['author'] }}</td>
+              <td>{{ hits['journal'] }}</td>
+              <td>{{ hits['fulltext'] }}</td>
+              <td>{{ hits['score'] }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </article>
+      {% endfor %}
+    {% else %}
+      <p class="empty">No candidates: every keyword was a stopword or matched no paper field. Try a more specific term.</p>
+    {% endif %}
+  </details>
+</section>
+{% endif %}
 {% endblock %}

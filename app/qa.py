@@ -194,11 +194,27 @@ def score_local_candidates(corpus: Corpus, q: str, n: int = 10) -> list[Paper]:
     Each keyword counted at most once per field.
     Ties broken by paper.year descending.
     """
+    return [paper for paper, _ in score_local_candidates_with_breakdown(corpus, q, n=n)]
+
+
+def score_local_candidates_with_breakdown(
+    corpus: Corpus, q: str, n: int = 10,
+) -> list[tuple[Paper, dict]]:
+    """Same scoring + ranking as `score_local_candidates`, but additionally
+    returns the per-keyword × per-field hit breakdown for each candidate.
+
+    Each breakdown is a dict of shape:
+        {keyword: {"title": 0|2, "author": 0|2, "journal": 0|1, "fulltext": 0|1, "score": int}, ...,
+         "_total": int}
+    where each per-keyword inner dict's "score" sums that keyword's contributions
+    and "_total" is the paper's overall score (matches what `score_local_candidates`
+    used to rank).
+    """
     keywords = set(_tokenize(q))
     if not keywords:
         return []
 
-    scored: list[tuple[int, int, str, Paper]] = []
+    scored: list[tuple[int, int, str, Paper, dict]] = []
     for paper in corpus.papers_by_key.values():
         title = paper.title.lower()
         author = paper.first_author.lower()
@@ -207,24 +223,28 @@ def score_local_candidates(corpus: Corpus, q: str, n: int = 10) -> list[Paper]:
         # defensive .lower() handles externally-populated corpora (tests,
         # alternate ingestion paths) where full_text might be mixed-case.
         body_l = paper.full_text.lower() if paper.full_text else ""
-        s = 0
+        breakdown: dict = {}
+        total = 0
         for kw in keywords:
-            if kw in title:
-                s += 2
-            if kw in author:
-                s += 2
-            if kw in journal:
-                s += 1
-            if body_l and kw in body_l:
-                s += 1
-        if s > 0:
-            # 4-tuple sort key: negative score, negative year, paper.key (string),
-            # paper. The string `paper.key` makes ties deterministic without
-            # falling through to comparing Paper instances (which aren't
-            # orderable and would raise TypeError).
-            scored.append((-s, -paper.year, paper.key, paper))
+            t_hit = 2 if kw in title else 0
+            a_hit = 2 if kw in author else 0
+            j_hit = 1 if kw in journal else 0
+            f_hit = 1 if (body_l and kw in body_l) else 0
+            kw_score = t_hit + a_hit + j_hit + f_hit
+            breakdown[kw] = {
+                "title": t_hit, "author": a_hit, "journal": j_hit,
+                "fulltext": f_hit, "score": kw_score,
+            }
+            total += kw_score
+        if total > 0:
+            breakdown["_total"] = total
+            # 5-tuple sort key: negative score, negative year, paper.key (string),
+            # paper, breakdown. The string `paper.key` makes ties deterministic
+            # without falling through to comparing Paper or dict instances
+            # (which aren't orderable and would raise TypeError).
+            scored.append((-total, -paper.year, paper.key, paper, breakdown))
     scored.sort(key=lambda t: (t[0], t[1], t[2]))
-    return [p for _, _, _, p in scored[:n]]
+    return [(p, b) for _, _, _, p, b in scored[:n]]
 
 
 # ---------- per-paper verification (Stage B) -------------------------------

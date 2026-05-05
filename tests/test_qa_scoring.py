@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from app.corpus import Corpus, Paper, Post
-from app.qa import score_local_candidates
+from app.qa import score_local_candidates, score_local_candidates_with_breakdown
 
 
 def _make_paper(slug, ref, title, author, year, journal, full_text="", category="cat1", paper_type="RCT"):
@@ -130,3 +130,63 @@ def test_each_keyword_counted_at_most_once_per_field():
     # p2: title=2, author=2 → 4
     # p:  title=2 → 2
     assert out2[0].slug == "b"
+
+
+# --- score_local_candidates_with_breakdown ---------------------------------
+
+def test_breakdown_shape_per_keyword_per_field():
+    p = _make_paper(
+        "a", 1, "creatine in resistance training", "smith", 2024,
+        "creatine sports medicine", full_text="creatine kinase rose",
+    )
+    c = _make_corpus([p])
+    out = score_local_candidates_with_breakdown(c, "creatine kinase")
+    assert len(out) == 1
+    paper, breakdown = out[0]
+    assert paper.slug == "a"
+    # creatine: title=2, author=0, journal=1, fulltext=1 → 4
+    creatine = breakdown["creatine"]
+    assert creatine == {"title": 2, "author": 0, "journal": 1, "fulltext": 1, "score": 4}
+    # kinase: title=0, author=0, journal=0, fulltext=1 → 1
+    kinase = breakdown["kinase"]
+    assert kinase == {"title": 0, "author": 0, "journal": 0, "fulltext": 1, "score": 1}
+    # _total = 4 + 1 = 5
+    assert breakdown["_total"] == 5
+
+
+def test_breakdown_total_matches_score_used_for_ranking():
+    """The breakdown's _total must equal the score that score_local_candidates
+    used for ranking — otherwise the debug view lies about what Stage A did."""
+    papers = [
+        _make_paper("p1", 1, "creatine", "smith", 2024, "j"),
+        _make_paper("p2", 2, "ankle mobility", "wankhede", 2023, "j", full_text="creatine"),
+        _make_paper("p3", 3, "ashwagandha trial", "smith", 2022, "creatine journal"),
+    ]
+    c = _make_corpus(papers)
+    out_papers = score_local_candidates(c, "creatine")
+    out_breakdowns = score_local_candidates_with_breakdown(c, "creatine")
+    # Same order, same papers
+    assert [p.key for p in out_papers] == [p.key for p, _ in out_breakdowns]
+    # Per-paper totals reconcile with the docstring formula
+    for paper, b in out_breakdowns:
+        kw = "creatine"
+        expected = (
+            (2 if kw in paper.title.lower() else 0)
+            + (2 if kw in paper.first_author.lower() else 0)
+            + (1 if kw in paper.journal.lower() else 0)
+            + (1 if (paper.full_text and kw in paper.full_text.lower()) else 0)
+        )
+        assert b["_total"] == expected
+        assert b[kw]["score"] == expected
+
+
+def test_breakdown_empty_for_stopword_only_query():
+    c = _make_corpus([_make_paper("a", 1, "creatine RCT", "smith", 2024, "j")])
+    assert score_local_candidates_with_breakdown(c, "the of a is") == []
+
+
+def test_breakdown_top_n_respects_limit():
+    papers = [_make_paper(f"p{i}", i, "creatine", f"author{i}", 2020 + i, "j") for i in range(15)]
+    c = _make_corpus(papers)
+    out = score_local_candidates_with_breakdown(c, "creatine", n=3)
+    assert len(out) == 3

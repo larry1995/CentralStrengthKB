@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .corpus import CORPUS_ROOT, load_corpus
-from .qa import qa_pipeline
+from .qa import qa_pipeline, score_local_candidates_with_breakdown
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -120,12 +120,19 @@ def paper_pdf(key: str):
     return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
 
 
+def _debug_breakdown_for(question: str) -> list[tuple] | None:
+    """Same top-N as the live pipeline (n=10) so what operators see lines up
+    with what verification will actually receive."""
+    return score_local_candidates_with_breakdown(CORPUS, question, n=10)
+
+
 @app.get("/ask", response_class=HTMLResponse)
-def ask_get(request: Request, q: str = ""):
+def ask_get(request: Request, q: str = "", debug: int = 0):
     """Render the question form, and run the pipeline when `?q=…` is provided.
 
     Bookmarkable/shareable: a GET with `?q=…` runs the same pipeline as POST and
-    renders the answer, so the URL itself captures the question.
+    renders the answer, so the URL itself captures the question. `?debug=1`
+    additionally exposes the local-scoring breakdown for query tuning.
     """
     question = q.strip()
     if not question:
@@ -137,12 +144,16 @@ def ask_get(request: Request, q: str = ""):
             {
                 "request": request, "q": "", "qa_result": None,
                 "empty_question_hint": submitted_empty,
+                "debug_breakdown": None,
             },
         )
     qa_result = qa_pipeline(CORPUS, question, deadline_seconds=QA_DEADLINE_SECONDS)
     return templates.TemplateResponse(
         "ask.html",
-        {"request": request, "q": question, "qa_result": qa_result},
+        {
+            "request": request, "q": question, "qa_result": qa_result,
+            "debug_breakdown": _debug_breakdown_for(question) if debug else None,
+        },
     )
 
 
@@ -151,6 +162,7 @@ def ask_post(
     request: Request,
     q: str = Form(default=""),
     q_query: str = Query(default="", alias="q"),
+    debug: int = Query(default=0),
 ):
     """Run the paperclip Q&A pipeline and render results.
 
@@ -166,6 +178,7 @@ def ask_post(
                 "q": "",
                 "qa_result": None,
                 "empty_question_hint": True,
+                "debug_breakdown": None,
             },
         )
     qa_result = qa_pipeline(CORPUS, question, deadline_seconds=QA_DEADLINE_SECONDS)
@@ -175,6 +188,7 @@ def ask_post(
             "request": request,
             "q": question,
             "qa_result": qa_result,
+            "debug_breakdown": _debug_breakdown_for(question) if debug else None,
         },
     )
 
