@@ -33,11 +33,27 @@ def home(request: Request):
 
 
 @app.get("/search", response_class=HTMLResponse)
-def search(request: Request, q: str = ""):
-    posts, papers = CORPUS.search(q)
+def search(
+    request: Request,
+    q: str = "",
+    category: str = "",
+    paper_type: str = "",
+):
+    cat = category or None
+    typ = paper_type or None
+    posts, papers = CORPUS.search(q, category=cat, paper_type=typ)
     return templates.TemplateResponse(
         "search.html",
-        {"request": request, "q": q, "posts": posts, "papers": papers},
+        {
+            "request": request,
+            "q": q,
+            "category": cat,
+            "paper_type": typ,
+            "posts": posts,
+            "papers": papers,
+            "available_categories": CORPUS.available_categories,
+            "available_paper_types": CORPUS.available_paper_types,
+        },
     )
 
 

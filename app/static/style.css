@@ -86,3 +86,30 @@ body {
 
 code { background: #ececec; padding: 0.05rem 0.3rem; border-radius: 3px; font-size: 0.85em; }
 .empty { color: var(--muted); font-style: italic; }
+
+.filter-form {
+  display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap;
+  background: #fff; padding: 0.75rem 1rem; border: 1px solid var(--border);
+  border-radius: 6px; margin: 1rem 0 0.5rem;
+}
+.filter-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+.filter-form input, .filter-form select {
+  padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 4px;
+  font-size: 0.95rem; min-width: 9rem;
+}
+.filter-form button {
+  padding: 0.4rem 1rem; background: var(--accent); color: var(--accent-fg);
+  border: 0; border-radius: 4px; cursor: pointer; font-weight: 600;
+}
+.filter-actions { display: flex; gap: 1rem; margin-bottom: 1rem; font-size: 0.85rem; }
+.filter-actions a { color: var(--accent); text-decoration: none; }
+.filter-actions a:hover { text-decoration: underline; }
+.filter-tag {
+  display: inline-block; background: var(--bg); border: 1px solid var(--border);
+  padding: 0.05rem 0.45rem; border-radius: 3px; font-size: 0.75rem; font-weight: 500;
+  color: var(--muted); margin-left: 0.4rem; vertical-align: middle;
+}
+.paper-type {
+  display: inline-block; background: #e9eef7; color: #234; padding: 0.02rem 0.35rem;
+  border-radius: 3px; font-size: 0.78rem; font-weight: 600;
+}

@@ -1,7 +1,47 @@
 {% extends "_base.html" %}
-{% block title %}Search · {{ q }}{% endblock %}
+{% block title %}Search{% if q %} · {{ q }}{% endif %}{% endblock %}
 {% block content %}
-<h1>Search results for <em>{{ q }}</em></h1>
+<h1>
+  Search
+  {% if q %}for <em>{{ q }}</em>{% endif %}
+  {% if category %}<span class="filter-tag">category: {{ category | replace('_', ' ') }}</span>{% endif %}
+  {% if paper_type %}<span class="filter-tag">type: {{ paper_type }}</span>{% endif %}
+</h1>
+
+<form class="filter-form" method="get" action="/search">
+  <label>
+    <span>Query</span>
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="keyword, author, DOI…" />
+  </label>
+  <label>
+    <span>Category</span>
+    <select name="category">
+      <option value="">— any —</option>
+      {% for c in available_categories %}
+      <option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c | replace('_', ' ') }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    <span>Paper type</span>
+    <select name="paper_type">
+      <option value="">— any —</option>
+      {% for t in available_paper_types %}
+      <option value="{{ t }}" {% if t == paper_type %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Apply</button>
+</form>
+
+<div class="filter-actions">
+  {% if category or paper_type %}
+  <a href="/search?q={{ q | urlencode }}">Clear filters</a>
+  {% endif %}
+  {% if q or category or paper_type %}
+  <a href="/search">Clear all</a>
+  {% endif %}
+</div>
 
 <section>
   <h2>Posts ({{ posts | length }})</h2>
@@ -15,7 +55,17 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">No matching posts.</p>
+  <p class="empty">
+    {% if category or paper_type %}
+      No matching posts for {% if q %}query <em>{{ q }}</em> with{% endif %}
+      {% if category %}category <code>{{ category }}</code>{% endif %}
+      {% if category and paper_type %} and {% endif %}
+      {% if paper_type %}paper type <code>{{ paper_type }}</code>{% endif %}.
+      Try clearing filters.
+    {% else %}
+      No matching posts.
+    {% endif %}
+  </p>
   {% endif %}
 </section>
 
@@ -26,12 +76,18 @@
     {% for paper in papers %}
     <li>
       <a href="/papers/{{ paper.key }}">{{ paper.title }}</a>
-      <div class="meta">{{ paper.first_author }} {{ paper.year }} · {{ paper.journal }} · <code>{{ paper.doi }}</code></div>
+      <div class="meta">{{ paper.first_author }} {{ paper.year }} · {{ paper.journal }} · <span class="paper-type">{{ paper.type }}</span> · <code>{{ paper.doi }}</code></div>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">No matching papers.</p>
+  <p class="empty">
+    {% if category or paper_type %}
+      No matching papers for the active filters.
+    {% else %}
+      No matching papers.
+    {% endif %}
+  </p>
   {% endif %}
 </section>
 {% endblock %}
