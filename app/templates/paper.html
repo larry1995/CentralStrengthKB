@@ -14,6 +14,7 @@
     {% if paper.pmc %}<dt>PMC</dt><dd>{{ paper.pmc }}</dd>{% endif %}
     <dt>Status</dt><dd><span class="status status-{{ 'ok' if paper.status.startswith('persisted') else 'unresolved' }}">{{ paper.status }}</span></dd>
     {% if paper.unresolved_reason %}<dt>Why no PDF</dt><dd>{{ paper.unresolved_reason }}</dd>{% endif %}
+    {% if paper.full_text %}<dt>Full text</dt><dd><span class="status status-ok">indexed ({{ paper.full_text | length }} chars)</span></dd>{% endif %}
   </dl>
 
   <div class="actions">

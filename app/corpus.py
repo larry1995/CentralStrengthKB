@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from app.pdf_text import _normalize as _normalize_text, extract_pdf_text
+
+logger = logging.getLogger(__name__)
 
 
 CORPUS_ROOT = Path(os.environ.get("CSKB_CORPUS_ROOT", "../ContentPrinter")).resolve()
@@ -48,6 +53,7 @@ class Paper:
     pmc: str | None = None
     persisted_path: str | None = None
     europepmc_url: str | None = None
+    full_text: str = ""
 
     @property
     def key(self) -> str:
@@ -95,24 +101,69 @@ class Corpus:
 
         if q:
             ql = q.lower()
-            candidate_posts = [
-                p for p in candidate_posts
-                if ql in " ".join([p.title, p.slug, p.en_draft, p.zh_draft]).lower()
-            ]
-            candidate_papers = [
-                p for p in candidate_papers
-                if ql in f"{p.title} {p.first_author} {p.journal} {p.year} {p.doi}".lower()
-            ]
+            # Apply the same normalization to the query that PDF extraction
+            # applies to the indexed text — otherwise a query like
+            # "creatine\nkinase" would not match the stored "creatine kinase".
+            ql_norm = _normalize_text(q)
+
+            def _paper_matches_q(paper: Paper) -> bool:
+                meta = f"{paper.title} {paper.first_author} {paper.journal} {paper.year} {paper.doi}".lower()
+                return ql in meta or (bool(paper.full_text) and ql_norm in paper.full_text)
+
+            def _post_matching_paper(post: Post) -> Paper | None:
+                """Return the cited paper that surfaced the post via full_text, else None."""
+                for paper in post.papers:
+                    if paper.full_text and ql_norm in paper.full_text:
+                        return paper
+                return None
+
+            def _post_matches_q(post: Post) -> bool:
+                draft_hay = " ".join([post.title, post.slug, post.en_draft, post.zh_draft]).lower()
+                if ql in draft_hay:
+                    return True
+                return _post_matching_paper(post) is not None
+
+            candidate_posts = [p for p in candidate_posts if _post_matches_q(p)]
+            candidate_papers = [p for p in candidate_papers if _paper_matches_q(p)]
 
         if category is not None:
             candidate_posts = [p for p in candidate_posts if p.category == category]
             candidate_papers = [p for p in candidate_papers if p.category == category]
 
         if paper_type is not None:
-            candidate_posts = [
-                p for p in candidate_posts
-                if any(paper.type == paper_type for paper in p.papers)
-            ]
+            if q:
+                # When the user supplied q AND paper_type, a post that was
+                # surfaced ONLY because q matched a cited paper's full_text
+                # must have THAT matching paper be of the selected type.
+                # Otherwise the result is misleading: the post's connection
+                # to the query is via a paper that doesn't satisfy the
+                # type filter.
+                ql = q.lower()
+                ql_norm = _normalize_text(q)
+                kept: list[Post] = []
+                for post in candidate_posts:
+                    draft_hay = " ".join([post.title, post.slug, post.en_draft, post.zh_draft]).lower()
+                    if ql in draft_hay:
+                        # Post matched q on its own draft — type filter applies
+                        # via the existing "any cited paper of that type" rule.
+                        if any(paper.type == paper_type for paper in post.papers):
+                            kept.append(post)
+                    else:
+                        # Post matched q only via cited-paper full_text — the
+                        # matching paper itself must be of the selected type.
+                        if any(
+                            paper.type == paper_type
+                            and paper.full_text
+                            and ql_norm in paper.full_text
+                            for paper in post.papers
+                        ):
+                            kept.append(post)
+                candidate_posts = kept
+            else:
+                candidate_posts = [
+                    p for p in candidate_posts
+                    if any(paper.type == paper_type for paper in p.papers)
+                ]
             candidate_papers = [p for p in candidate_papers if p.type == paper_type]
 
         return candidate_posts, candidate_papers
@@ -209,6 +260,9 @@ def load_corpus() -> Corpus:
                 persisted_path=log_entry.get("persisted_path"),
                 europepmc_url=log_entry.get("resolution_url") if log_entry.get("status", "").startswith("persisted_europepmc") else None,
             )
+            if paper.persisted_path:
+                paper.full_text = extract_pdf_text(CORPUS_ROOT / paper.persisted_path)
+                logger.info("indexed %s ref%02d: %d chars", slug, rank, len(paper.full_text))
             post.papers.append(paper)
             papers_by_key[paper.key] = paper
 
