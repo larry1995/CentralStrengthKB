@@ -113,3 +113,61 @@ code { background: #ececec; padding: 0.05rem 0.3rem; border-radius: 3px; font-si
   display: inline-block; background: #e9eef7; color: #234; padding: 0.02rem 0.35rem;
   border-radius: 3px; font-size: 0.78rem; font-weight: 600;
 }
+
+/* Ask form & results -------------------------------------------------------*/
+.ask-box {
+  margin-top: 1.5rem; background: #fff; padding: 1rem 1.25rem;
+  border: 1px solid var(--border); border-radius: 6px;
+}
+.ask-box label { display: block; font-weight: 600; margin-bottom: 0.4rem; color: var(--fg); }
+.ask-row { display: flex; gap: 0.5rem; }
+.ask-row input {
+  flex: 1; padding: 0.45rem 0.7rem; border: 1px solid var(--border);
+  border-radius: 4px; font-size: 0.95rem;
+}
+.ask-row button {
+  padding: 0.45rem 1rem; background: var(--accent); color: var(--accent-fg);
+  border: 0; border-radius: 4px; cursor: pointer; font-weight: 600;
+}
+.ask-box .hint { color: var(--muted); font-size: 0.8rem; margin: 0.4rem 0 0; }
+
+.qa-form { display: flex; gap: 0.75rem; align-items: stretch; margin: 1rem 0; }
+.qa-form textarea {
+  flex: 1; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 4px;
+  font-family: inherit; font-size: 0.95rem; resize: vertical;
+}
+.qa-form button {
+  padding: 0.5rem 1.5rem; background: var(--accent); color: var(--accent-fg);
+  border: 0; border-radius: 4px; font-weight: 600; cursor: pointer;
+  align-self: flex-start;
+}
+.hint { color: var(--muted); font-size: 0.85rem; }
+.warn { color: var(--warn); font-weight: 600; }
+
+.banner { padding: 0.75rem 1rem; border-radius: 6px; margin: 1rem 0; }
+.banner-warn { background: #fbf3df; color: var(--warn); border: 1px solid #ead6a3; }
+.banner a { color: var(--warn); text-decoration: underline; }
+
+.qa-paper {
+  background: #fff; padding: 1rem 1.25rem; border: 1px solid var(--border);
+  border-radius: 6px; margin: 1rem 0;
+}
+.qa-paper h4 { margin: 0 0 0.3rem; font-size: 1rem; line-height: 1.4; }
+.qa-paper .extract {
+  margin: 0.6rem 0; line-height: 1.55; color: var(--fg);
+  background: #fcfaf6; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0;
+}
+.qa-paper .actions { margin: 0.6rem 0 0; }
+
+.dropped { list-style: none; padding: 0; }
+.dropped li {
+  padding: 0.4rem 0; border-bottom: 1px solid var(--border); display: flex;
+  justify-content: space-between; align-items: center; gap: 1rem;
+}
+.dropped a { color: var(--fg); text-decoration: none; }
+.dropped a:hover { color: var(--accent); }
+.drop-reason {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.78rem;
+  background: #ececec; padding: 0.05rem 0.35rem; border-radius: 3px;
+  color: var(--muted); white-space: nowrap;
+}

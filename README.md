@@ -21,6 +21,14 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 Then open http://localhost:8000 in a browser.
 
+### External CLI dependency: `paperclip`
+
+The `/ask` endpoint shells out to the `paperclip` CLI for LLM-backed Q&A. Install
+via `pip install paperclip-gxl` (or follow the project's install docs). If the
+binary is absent, `/ask` will still respond — every candidate gets
+`drop_reason="service_error"` and the UI shows a "paperclip is unavailable"
+banner with a link back to local search.
+
 ## Routes
 
 - `GET /` — search box + topic list

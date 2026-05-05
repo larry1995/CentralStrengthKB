@@ -208,6 +208,19 @@ Map complete: 1/1
     assert "Other detail" in extract
 
 
+def test_run_paperclip_handles_missing_binary_as_service_error():
+    """Regression: when the paperclip binary isn't installed, _run_paperclip
+    must NOT raise FileNotFoundError — it must synthesize a service-error _Run
+    so the pipeline drops the paper as service_error (not internal_error)."""
+    from unittest.mock import patch
+    from app.qa import _run_paperclip
+    with patch("app.qa.subprocess.run", side_effect=FileNotFoundError("[Errno 2] paperclip not found")):
+        r = _run_paperclip(["lookup", "pmid", "12345"], timeout=10)
+    assert r.has_service_error
+    assert r.returncode == 127
+    assert "binary not found" in r.stderr
+
+
 def test_parse_map_skips_wrapped_title_continuation_lines():
     """Regression: paperclip wraps long titles onto a 1-space-indented next line.
     That continuation must NOT be included in the extract — only the 4+space

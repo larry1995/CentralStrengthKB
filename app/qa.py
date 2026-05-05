@@ -70,16 +70,24 @@ class _Run:
 def _run_paperclip(args: list[str], timeout: float) -> _Run:
     """Run a paperclip subprocess. Returns a _Run; raises subprocess.TimeoutExpired on timeout.
 
+    A missing `paperclip` binary returns a synthetic service-error _Run (rather
+    than raising FileNotFoundError) so the caller's drop_reason is `service_error`
+    rather than `internal_error` — the UI's "paperclip unavailable" banner is
+    appropriate for both "binary missing" and "binary unreachable".
+
     The caller decides how to handle timeout (typically converting to drop_reason='timeout').
     """
     cmd = ["paperclip", "--no-repo"] + args
-    proc = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError:
+        return _Run(args=cmd, returncode=127, stdout="", stderr="Could not reach the server: paperclip binary not found")
     return _Run(args=cmd, returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
 
 

@@ -1,0 +1,74 @@
+{% extends "_base.html" %}
+{% block title %}Ask{% if q %} · {{ q }}{% endif %}{% endblock %}
+{% block content %}
+<section class="ask-form">
+  <h1>Ask the corpus</h1>
+  <p class="lede">Question paperclip with a CSKB-scoped LLM read across the most relevant verified papers.</p>
+
+  <form method="post" action="/ask" class="qa-form">
+    <textarea name="q" rows="3" placeholder="e.g. What dose of ashwagandha improves resistance training strength?" autofocus>{{ q or '' }}</textarea>
+    <button type="submit">Ask</button>
+  </form>
+
+  {% if empty_question_hint %}
+  <p class="hint">Please enter a question.</p>
+  {% endif %}
+</section>
+
+{% if qa_result %}
+  {% set mapped = qa_result.mapped_results %}
+  {% set dropped = qa_result.dropped_results %}
+
+  <section class="qa-result">
+    <h2>Answering &ldquo;{{ qa_result.question }}&rdquo;</h2>
+    <p class="meta">
+      {{ mapped | length }} of {{ qa_result.results | length }} candidate CSKB papers had verifiable extracts.
+      Pipeline took {{ '%.1f' | format(qa_result.elapsed_seconds) }}s.
+      {% if qa_result.deadline_exceeded %}<span class="warn">⏱ deadline reached</span>{% endif %}
+    </p>
+
+    {% if qa_result.has_service_error and not mapped %}
+    <div class="banner banner-warn">
+      <strong>paperclip is unavailable.</strong> Every candidate failed at the lookup or search step.
+      The CSKB local search index still works — try <a href="/search?q={{ q | urlencode }}">searching the corpus directly</a>.
+    </div>
+    {% endif %}
+
+    {% if mapped %}
+    <h3>Per-paper extracts</h3>
+    {% for r in mapped %}
+    <article class="qa-paper">
+      <h4>[{{ loop.index }}] {{ r.paper.first_author }} {{ r.paper.year }} — {{ r.paper.title }}</h4>
+      <p class="meta">
+        {{ r.paper.journal }} · <span class="paper-type">{{ r.paper.type }}</span> ·
+        verified via PMC <code>{{ r.pmc }}</code>
+      </p>
+      <p class="extract">{{ r.extract }}</p>
+      <p class="actions">
+        <a class="btn" href="/papers/{{ r.paper.key }}">→ Open in CSKB</a>
+        <a class="btn" href="https://doi.org/{{ r.paper.doi }}" target="_blank" rel="noopener">DOI</a>
+        {% if r.paper.persisted_path %}<a class="btn" href="/papers/{{ r.paper.key }}/pdf">📄 PDF</a>{% endif %}
+      </p>
+    </article>
+    {% endfor %}
+    {% endif %}
+
+    {% if dropped %}
+    <h3>Dropped candidates ({{ dropped | length }})</h3>
+    <p class="meta">These CSKB papers were locally relevant but couldn't be verified or extracted via paperclip.</p>
+    <ul class="dropped">
+      {% for r in dropped %}
+      <li>
+        <a href="/papers/{{ r.paper.key }}">{{ r.paper.first_author }} {{ r.paper.year }} — {{ r.paper.title }}</a>
+        <span class="drop-reason">{{ r.drop_reason }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if not mapped and not dropped %}
+    <p class="empty">No CSKB papers matched your question. Try rephrasing, or browse posts by category from the home page.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

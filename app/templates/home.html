@@ -4,6 +4,15 @@
 <section class="hero">
   <h1>Query the lifting evidence base</h1>
   <p class="lede">{{ post_count }} evidence-based posts · {{ paper_count }} verified primary papers · search by topic, claim, author, or DOI.</p>
+
+  <form class="ask-box" method="post" action="/ask">
+    <label for="ask-q">Ask the corpus a question</label>
+    <div class="ask-row">
+      <input id="ask-q" name="q" type="text" placeholder="e.g. What dose of ashwagandha improves resistance training strength?" />
+      <button type="submit">Ask</button>
+    </div>
+    <p class="hint">Uses the paperclip CLI to LLM-read the most relevant CSKB papers.</p>
+  </form>
 </section>
 
 <section class="categories">

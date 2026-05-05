@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .corpus import CORPUS_ROOT, load_corpus
+from .qa import qa_pipeline
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -99,6 +100,48 @@ def paper_pdf(key: str):
     if not pdf.exists():
         raise HTTPException(status_code=404, detail="PDF missing on disk")
     return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
+
+
+@app.get("/ask", response_class=HTMLResponse)
+def ask_get(request: Request):
+    """Render the question form (no answer yet)."""
+    return templates.TemplateResponse(
+        "ask.html",
+        {"request": request, "q": "", "qa_result": None},
+    )
+
+
+@app.post("/ask", response_class=HTMLResponse)
+def ask_post(
+    request: Request,
+    q: str = Form(default=""),
+    q_query: str = Query(default="", alias="q"),
+):
+    """Run the paperclip Q&A pipeline and render results.
+
+    Accepts the question from form-data (preferred — home page submits this way)
+    and falls back to the query-string `?q=` if form-data is absent (curl-friendly).
+    """
+    question = (q or q_query).strip()
+    if not question:
+        return templates.TemplateResponse(
+            "ask.html",
+            {
+                "request": request,
+                "q": "",
+                "qa_result": None,
+                "empty_question_hint": True,
+            },
+        )
+    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=60.0)
+    return templates.TemplateResponse(
+        "ask.html",
+        {
+            "request": request,
+            "q": question,
+            "qa_result": qa_result,
+        },
+    )
 
 
 @app.get("/healthz")
