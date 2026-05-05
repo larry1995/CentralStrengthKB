@@ -211,3 +211,92 @@ def test_query_normalization_with_extra_whitespace(corpus_ft):
     """A query like 'creatine    kinase' should still match 'creatine kinase' indexed text."""
     posts, papers = corpus_ft.search("creatine    kinase")
     assert "10.1/p1" in {p.doi for p in papers}
+
+
+# papers_by_key collision guard log -------------------------------------------------
+
+def test_papers_by_key_collision_logs_warning(tmp_path, monkeypatch, caplog):
+    """If two posts cite the same DOI/PMID, load_corpus should log a warning so
+    the silent-overwrite bug surfaces immediately when the corpus grows.
+
+    The 2026-05-04 audit has zero collisions across all 58 papers (verified at
+    task #5 triage), so this guard is forward-looking — but a regression in the
+    audit pipeline that introduces a duplicate must be caught loudly, not silently.
+    """
+    import json
+    from app import corpus as corpus_mod
+
+    lit = {
+        "topics": {
+            "1": {
+                "topic_title": "Ashwagandha", "papers": [
+                    {"rank": 1, "title": "Shared paper", "first_author_surname": "X",
+                     "year": 2024, "journal": "J", "doi": "10.x/shared", "pmid": "999",
+                     "type": "RCT"},
+                ],
+            },
+            "2": {
+                "topic_title": "Electrolytes", "papers": [
+                    {"rank": 1, "title": "Shared paper", "first_author_surname": "X",
+                     "year": 2024, "journal": "J", "doi": "10.x/shared", "pmid": "999",
+                     "type": "RCT"},
+                ],
+            },
+        },
+    }
+    lit_path = tmp_path / "lit.json"
+    lit_path.write_text(json.dumps(lit), encoding="utf-8")
+
+    monkeypatch.setattr(corpus_mod, "CORPUS_ROOT", tmp_path)
+    monkeypatch.setattr(corpus_mod, "LIT_PATH", lit_path)
+    monkeypatch.setattr(corpus_mod, "MANIFEST_PATH", tmp_path / "missing_manifest.json")
+    monkeypatch.setattr(corpus_mod, "PDF_LOG_PATH", tmp_path / "missing_pdflog.json")
+    monkeypatch.setattr(corpus_mod, "DRAFTS_PATH", tmp_path / "missing_drafts.md")
+
+    with caplog.at_level("WARNING", logger="app.corpus"):
+        c = corpus_mod.load_corpus()
+
+    assert len(c.papers_by_key) == 1, "single unique paper key after collision merge"
+    warnings = [r for r in caplog.records if "papers_by_key collision" in r.message]
+    assert len(warnings) == 1, f"expected one collision warning, got {len(warnings)}"
+    assert "999" in warnings[0].message  # the colliding key (PMID)
+
+
+def test_papers_by_key_no_collision_no_warning(tmp_path, monkeypatch, caplog):
+    """Sanity check: distinct DOIs across posts must not log the collision warning."""
+    import json
+    from app import corpus as corpus_mod
+
+    lit = {
+        "topics": {
+            "1": {
+                "topic_title": "Ashwagandha", "papers": [
+                    {"rank": 1, "title": "Paper A", "first_author_surname": "X",
+                     "year": 2024, "journal": "J", "doi": "10.x/a", "pmid": "100",
+                     "type": "RCT"},
+                ],
+            },
+            "2": {
+                "topic_title": "Electrolytes", "papers": [
+                    {"rank": 1, "title": "Paper B", "first_author_surname": "Y",
+                     "year": 2024, "journal": "J", "doi": "10.x/b", "pmid": "200",
+                     "type": "RCT"},
+                ],
+            },
+        },
+    }
+    lit_path = tmp_path / "lit.json"
+    lit_path.write_text(json.dumps(lit), encoding="utf-8")
+
+    monkeypatch.setattr(corpus_mod, "CORPUS_ROOT", tmp_path)
+    monkeypatch.setattr(corpus_mod, "LIT_PATH", lit_path)
+    monkeypatch.setattr(corpus_mod, "MANIFEST_PATH", tmp_path / "missing_manifest.json")
+    monkeypatch.setattr(corpus_mod, "PDF_LOG_PATH", tmp_path / "missing_pdflog.json")
+    monkeypatch.setattr(corpus_mod, "DRAFTS_PATH", tmp_path / "missing_drafts.md")
+
+    with caplog.at_level("WARNING", logger="app.corpus"):
+        c = corpus_mod.load_corpus()
+
+    assert len(c.papers_by_key) == 2
+    warnings = [r for r in caplog.records if "papers_by_key collision" in r.message]
+    assert warnings == []

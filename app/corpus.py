@@ -264,6 +264,14 @@ def load_corpus() -> Corpus:
                 paper.full_text = extract_pdf_text(CORPUS_ROOT / paper.persisted_path)
                 logger.info("indexed %s ref%02d: %d chars", slug, rank, len(paper.full_text))
             post.papers.append(paper)
+            existing = papers_by_key.get(paper.key)
+            if existing is not None and existing.slug != paper.slug:
+                logger.warning(
+                    "papers_by_key collision on %s: %s ref%02d overwriting %s ref%02d "
+                    "— /papers/%s will only show the latter as parent post",
+                    paper.key, paper.slug, paper.ref_num,
+                    existing.slug, existing.ref_num, paper.key,
+                )
             papers_by_key[paper.key] = paper
 
         posts[slug] = post
