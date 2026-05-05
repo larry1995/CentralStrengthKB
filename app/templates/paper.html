@@ -1,0 +1,36 @@
+{% extends "_base.html" %}
+{% block title %}{{ paper.first_author }} {{ paper.year }} · CSKB{% endblock %}
+{% block content %}
+<article class="paper-detail">
+  <h1>{{ paper.title }}</h1>
+  <div class="meta">
+    {{ paper.first_author }} et al. · {{ paper.year }} · {{ paper.journal }}
+  </div>
+
+  <dl class="paper-fields">
+    <dt>Type</dt><dd>{{ paper.type }}</dd>
+    <dt>DOI</dt><dd><a href="https://doi.org/{{ paper.doi }}" target="_blank" rel="noopener"><code>{{ paper.doi }}</code></a></dd>
+    {% if paper.pmid %}<dt>PMID</dt><dd><a href="https://pubmed.ncbi.nlm.nih.gov/{{ paper.pmid }}/" target="_blank" rel="noopener">{{ paper.pmid }}</a></dd>{% endif %}
+    {% if paper.pmc %}<dt>PMC</dt><dd>{{ paper.pmc }}</dd>{% endif %}
+    <dt>Status</dt><dd><span class="status status-{{ 'ok' if paper.status.startswith('persisted') else 'unresolved' }}">{{ paper.status }}</span></dd>
+    {% if paper.unresolved_reason %}<dt>Why no PDF</dt><dd>{{ paper.unresolved_reason }}</dd>{% endif %}
+  </dl>
+
+  <div class="actions">
+    {% if paper.status.startswith('persisted') %}
+    <a class="btn" href="/papers/{{ paper.key }}/pdf">📄 Open local OA PDF</a>
+    {% endif %}
+    {% if paper.europepmc_url %}
+    <a class="btn" href="{{ paper.europepmc_url }}" target="_blank" rel="noopener">EuropePMC source</a>
+    {% endif %}
+    <a class="btn" href="https://doi.org/{{ paper.doi }}" target="_blank" rel="noopener">Publisher (DOI)</a>
+  </div>
+
+  {% if parent_post %}
+  <section>
+    <h2>Cited in</h2>
+    <p><a href="/posts/{{ parent_post.slug }}">{{ parent_post.title }}</a></p>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

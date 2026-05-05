@@ -1,0 +1,44 @@
+{% extends "_base.html" %}
+{% block title %}{{ post.title }} · CSKB{% endblock %}
+{% block content %}
+<article class="post-detail">
+  <h1>{{ post.title }}</h1>
+  <div class="meta">{{ post.category | replace('_', ' ') }} · {{ post.papers | length }} cited papers</div>
+
+  <div class="post-png">
+    <img src="/posts/{{ post.slug }}/png" alt="{{ post.title }} single-page graphic" />
+  </div>
+
+  <section>
+    <h2>References</h2>
+    <ol class="paper-list">
+      {% for paper in post.papers %}
+      <li>
+        <a href="/papers/{{ paper.key }}">{{ paper.first_author }} {{ paper.year }} — {{ paper.title }}</a>
+        <div class="meta">
+          {{ paper.journal }} · <code>{{ paper.doi }}</code>
+          {% if paper.status.startswith('persisted') %}
+          · <a href="/papers/{{ paper.key }}/pdf">📄 PDF</a>
+          {% endif %}
+          {% if paper.europepmc_url %}· <a href="{{ paper.europepmc_url }}" target="_blank" rel="noopener">EuropePMC</a>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  {% if post.en_draft %}
+  <section>
+    <h2>English draft</h2>
+    <pre class="draft">{{ post.en_draft }}</pre>
+  </section>
+  {% endif %}
+
+  {% if post.zh_draft %}
+  <section>
+    <h2>中文草稿</h2>
+    <pre class="draft">{{ post.zh_draft }}</pre>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

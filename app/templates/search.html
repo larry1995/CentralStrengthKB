@@ -1,0 +1,37 @@
+{% extends "_base.html" %}
+{% block title %}Search · {{ q }}{% endblock %}
+{% block content %}
+<h1>Search results for <em>{{ q }}</em></h1>
+
+<section>
+  <h2>Posts ({{ posts | length }})</h2>
+  {% if posts %}
+  <ul class="post-list">
+    {% for p in posts %}
+    <li>
+      <a href="/posts/{{ p.slug }}">{{ p.title }}</a>
+      <span class="meta">{{ p.category | replace('_', ' ') }} · {{ p.papers | length }} refs</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No matching posts.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Papers ({{ papers | length }})</h2>
+  {% if papers %}
+  <ul class="paper-list">
+    {% for paper in papers %}
+    <li>
+      <a href="/papers/{{ paper.key }}">{{ paper.title }}</a>
+      <div class="meta">{{ paper.first_author }} {{ paper.year }} · {{ paper.journal }} · <code>{{ paper.doi }}</code></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No matching papers.</p>
+  {% endif %}
+</section>
+{% endblock %}

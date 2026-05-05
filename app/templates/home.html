@@ -1,0 +1,24 @@
+{% extends "_base.html" %}
+{% block title %}CentralStrengthKB — query lifting/nutrition/supplements evidence{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Query the lifting evidence base</h1>
+  <p class="lede">{{ post_count }} evidence-based posts · {{ paper_count }} verified primary papers · search by topic, claim, author, or DOI.</p>
+</section>
+
+<section class="categories">
+  {% for cat, posts in posts_by_category.items() %}
+  <div class="category">
+    <h2>{{ cat | replace('_', ' ') | title }}</h2>
+    <ul class="post-list">
+      {% for p in posts %}
+      <li>
+        <a href="/posts/{{ p.slug }}">{{ p.title }}</a>
+        <span class="meta">{{ p.papers | length }} refs</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}CentralStrengthKB{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">CentralStrengthKB</a>
+    <form class="searchbar" action="/search" method="get">
+      <input type="search" name="q" placeholder="Search posts and papers…" value="{{ q or '' }}" autocomplete="off" />
+      <button type="submit">Search</button>
+    </form>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <small>Seed corpus: ContentPrinter audits 2026-05-04 · 12 posts · 58 verified papers</small>
+  </footer>
+</body>
+</html>

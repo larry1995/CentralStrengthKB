@@ -1,0 +1,95 @@
+"""CSKB query interface — FastAPI + Jinja2 server-rendered HTML."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from .corpus import CORPUS_ROOT, load_corpus
+
+BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+app = FastAPI(title="CentralStrengthKB", version="0.1.0")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+CORPUS = load_corpus()
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse(
+        "home.html",
+        {
+            "request": request,
+            "posts_by_category": CORPUS.posts_by_category,
+            "post_count": len(CORPUS.posts),
+            "paper_count": len(CORPUS.papers_by_key),
+        },
+    )
+
+
+@app.get("/search", response_class=HTMLResponse)
+def search(request: Request, q: str = ""):
+    posts, papers = CORPUS.search(q)
+    return templates.TemplateResponse(
+        "search.html",
+        {"request": request, "q": q, "posts": posts, "papers": papers},
+    )
+
+
+@app.get("/posts/{slug}", response_class=HTMLResponse)
+def post_detail(request: Request, slug: str):
+    post = CORPUS.posts.get(slug)
+    if not post:
+        raise HTTPException(status_code=404, detail="post not found")
+    return templates.TemplateResponse(
+        "post.html", {"request": request, "post": post}
+    )
+
+
+@app.get("/posts/{slug}/png")
+def post_png(slug: str):
+    post = CORPUS.posts.get(slug)
+    if not post:
+        raise HTTPException(status_code=404, detail="post not found")
+    png = CORPUS_ROOT / post.png_path
+    if not png.exists():
+        raise HTTPException(status_code=404, detail="png missing on disk")
+    return FileResponse(png, media_type="image/png")
+
+
+@app.get("/papers/{key}", response_class=HTMLResponse)
+def paper_detail(request: Request, key: str):
+    paper = CORPUS.papers_by_key.get(key)
+    if not paper:
+        raise HTTPException(status_code=404, detail="paper not found")
+    parent_post = CORPUS.posts.get(paper.slug)
+    return templates.TemplateResponse(
+        "paper.html",
+        {"request": request, "paper": paper, "parent_post": parent_post},
+    )
+
+
+@app.get("/papers/{key}/pdf")
+def paper_pdf(key: str):
+    paper = CORPUS.papers_by_key.get(key)
+    if not paper or not paper.persisted_path:
+        raise HTTPException(status_code=404, detail="OA PDF not persisted locally")
+    pdf = CORPUS_ROOT / paper.persisted_path
+    if not pdf.exists():
+        raise HTTPException(status_code=404, detail="PDF missing on disk")
+    return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
+
+
+@app.get("/healthz")
+def healthz():
+    return {
+        "status": "ok",
+        "post_count": len(CORPUS.posts),
+        "paper_count": len(CORPUS.papers_by_key),
+        "corpus_root": str(CORPUS_ROOT),
+    }
