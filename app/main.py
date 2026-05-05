@@ -103,11 +103,22 @@ def paper_pdf(key: str):
 
 
 @app.get("/ask", response_class=HTMLResponse)
-def ask_get(request: Request):
-    """Render the question form (no answer yet)."""
+def ask_get(request: Request, q: str = ""):
+    """Render the question form, and run the pipeline when `?q=…` is provided.
+
+    Bookmarkable/shareable: a GET with `?q=…` runs the same pipeline as POST and
+    renders the answer, so the URL itself captures the question.
+    """
+    question = q.strip()
+    if not question:
+        return templates.TemplateResponse(
+            "ask.html",
+            {"request": request, "q": "", "qa_result": None},
+        )
+    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=60.0)
     return templates.TemplateResponse(
         "ask.html",
-        {"request": request, "q": "", "qa_result": None},
+        {"request": request, "q": question, "qa_result": qa_result},
     )
 
 

@@ -34,6 +34,29 @@ def test_ask_get_renders_form(client):
     assert '<form' in r.text and 'action="/ask"' in r.text
 
 
+def test_ask_get_with_q_invokes_pipeline_and_renders_extracts(client):
+    """GET /ask?q=… runs the pipeline so the question URL is bookmarkable/shareable."""
+    p1 = _make_paper("a", 1, "Creatine RCT title")
+    p2 = _make_paper("b", 2, "Beta-alanine study")
+    fake = QAResult(
+        question="creatine effects",
+        results=[
+            PaperResult(paper=p1, extract="Creatine increased strength.", s_id="s_x", pmc="PMC1111"),
+            PaperResult(paper=p2, extract="Beta-alanine reduced fatigue.", s_id="s_y", pmc="PMC2222"),
+        ],
+        elapsed_seconds=4.2,
+    )
+    with patch("app.main.qa_pipeline", return_value=fake) as mock_pipe:
+        r = client.get("/ask", params={"q": "  creatine effects  "})
+    assert r.status_code == 200
+    assert "creatine effects" in r.text
+    assert "Creatine increased strength." in r.text
+    assert "Beta-alanine reduced fatigue." in r.text
+    args, kwargs = mock_pipe.call_args
+    assert args[1] == "creatine effects"
+    assert kwargs.get("deadline_seconds") == 60.0
+
+
 def test_ask_post_with_empty_q_renders_hint(client):
     r = client.post("/ask", data={"q": ""})
     assert r.status_code == 200
