@@ -38,6 +38,13 @@ banner with a link back to local search.
 - `GET /posts/<slug>/png` — serve the post PNG
 - `GET /papers/<doi-or-pmid>/pdf` — serve the local OA PDF if persisted
 
+## Configuration
+
+Environment variables (all optional):
+
+- `CSKB_CORPUS_ROOT` (default: `../ContentPrinter`) — root of the ContentPrinter checkout. See "Data dependency" below.
+- `CSKB_QA_DEADLINE_SECONDS` (default: `60.0`) — wall-clock cap on each `/ask` request's `qa_pipeline` run. Increase when paperclip is rate-limited or the network is slow; decrease for benchmark/load runs that want a tighter SLO. Read once at module import; set it in your shell or process supervisor before starting uvicorn.
+
 ## Data dependency
 
 `CSKB_CORPUS_ROOT` env var (default: `../ContentPrinter`). Reads:

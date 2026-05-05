@@ -174,3 +174,57 @@ def test_ask_post_pipeline_called_with_question_and_corpus(client):
     # Second positional arg is the question (first is CORPUS)
     assert args[1] == "whitespace stripped"
     assert kwargs.get("deadline_seconds") == 60.0
+
+
+def test_ask_deadline_uses_module_constant_overridable_at_runtime(client, monkeypatch):
+    """CSKB_QA_DEADLINE_SECONDS env var → app.main.QA_DEADLINE_SECONDS module
+    constant → deadline_seconds kwarg passed to qa_pipeline. Operators tune the
+    deadline by patching this constant (which the env var seeds at import time)."""
+    import app.main
+    monkeypatch.setattr(app.main, "QA_DEADLINE_SECONDS", 0.001)
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake) as mock_pipe:
+        client.post("/ask", data={"q": "anything"})
+    args, kwargs = mock_pipe.call_args
+    assert kwargs.get("deadline_seconds") == 0.001
+
+
+def test_ask_get_deadline_also_uses_module_constant(client, monkeypatch):
+    """The GET /ask handler (added in #2) must honor the same constant as POST."""
+    import app.main
+    monkeypatch.setattr(app.main, "QA_DEADLINE_SECONDS", 5.0)
+    fake = QAResult(question="x", results=[])
+    with patch("app.main.qa_pipeline", return_value=fake) as mock_pipe:
+        client.get("/ask", params={"q": "anything"})
+    args, kwargs = mock_pipe.call_args
+    assert kwargs.get("deadline_seconds") == 5.0
+
+
+def test_qa_deadline_default_is_sixty_seconds():
+    """Default value must remain 60.0s — operators should opt in to a different
+    cap, never accidentally inherit a tighter one."""
+    import importlib
+    import os
+
+    import app.main
+    # Confirm that with no override, the constant is 60.0.
+    if "CSKB_QA_DEADLINE_SECONDS" in os.environ:
+        # Test runner happens to have it set — verify by re-reading the env.
+        assert app.main.QA_DEADLINE_SECONDS == float(os.environ["CSKB_QA_DEADLINE_SECONDS"])
+    else:
+        assert app.main.QA_DEADLINE_SECONDS == 60.0
+
+
+def test_ask_get_empty_q_with_q_param_shows_hint(client):
+    """GET /ask?q= (q present but empty) → form was submitted empty, show hint.
+    GET /ask (no q at all) → user just landed on the page, stay quiet."""
+    # Submitted empty (q in query string)
+    r_submitted = client.get("/ask", params={"q": ""})
+    assert r_submitted.status_code == 200
+    assert "Please enter a question" in r_submitted.text
+    # Whitespace-only is also "submitted empty"
+    r_whitespace = client.get("/ask", params={"q": "   "})
+    assert "Please enter a question" in r_whitespace.text
+    # Bare landing — no q in query string at all → no hint
+    r_landing = client.get("/ask")
+    assert "Please enter a question" not in r_landing.text

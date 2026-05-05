@@ -1,6 +1,7 @@
 """CSKB query interface — FastAPI + Jinja2 server-rendered HTML."""
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -19,6 +20,8 @@ app = FastAPI(title="CentralStrengthKB", version="0.1.0")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 CORPUS = load_corpus()
+
+QA_DEADLINE_SECONDS = float(os.environ.get("CSKB_QA_DEADLINE_SECONDS", "60.0"))
 
 
 def _paperclip_available() -> bool:
@@ -126,11 +129,17 @@ def ask_get(request: Request, q: str = ""):
     """
     question = q.strip()
     if not question:
+        # Show the "please enter a question" hint when the form was submitted
+        # with empty/whitespace q, but stay quiet when the user simply landed on /ask.
+        submitted_empty = "q" in request.query_params
         return templates.TemplateResponse(
             "ask.html",
-            {"request": request, "q": "", "qa_result": None},
+            {
+                "request": request, "q": "", "qa_result": None,
+                "empty_question_hint": submitted_empty,
+            },
         )
-    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=60.0)
+    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=QA_DEADLINE_SECONDS)
     return templates.TemplateResponse(
         "ask.html",
         {"request": request, "q": question, "qa_result": qa_result},
@@ -159,7 +168,7 @@ def ask_post(
                 "empty_question_hint": True,
             },
         )
-    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=60.0)
+    qa_result = qa_pipeline(CORPUS, question, deadline_seconds=QA_DEADLINE_SECONDS)
     return templates.TemplateResponse(
         "ask.html",
         {
