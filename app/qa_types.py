@@ -19,6 +19,19 @@ DROP_REASONS = {
 }
 
 
+# Human-readable labels for the dropped-candidates UI. Keep keys in sync with DROP_REASONS.
+DROP_REASON_LABELS: dict[str, str] = {
+    "service_error": "paperclip unreachable",
+    "not_in_paperclip": "not indexed by paperclip",
+    "title_search_no_match": "title not found in PMC",
+    "identifier_mismatch_lookup_vs_search": "PMID/title resolved to different papers",
+    "identifier_mismatch_local_vs_remote": "local PMC differs from paperclip",
+    "timeout": "timed out",
+    "internal_error": "internal pipeline error",
+    "not_in_top_5_verified": "ranked below top 5",
+}
+
+
 @dataclass
 class PaperResult:
     paper: Paper
@@ -31,6 +44,12 @@ class PaperResult:
     @property
     def mapped(self) -> bool:
         return bool(self.extract) and self.drop_reason is None
+
+    @property
+    def drop_label(self) -> str:
+        if self.drop_reason is None:
+            return ""
+        return DROP_REASON_LABELS.get(self.drop_reason, self.drop_reason)
 
 
 @dataclass

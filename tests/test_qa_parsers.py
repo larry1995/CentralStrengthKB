@@ -236,3 +236,52 @@ Map complete: 1/1 tasks succeeded in 100ms
     assert "300 mg" in extract
     assert "Withania somnifera" not in extract  # wrapped title, not body
     assert "Effects of" not in extract
+
+
+def test_drop_reason_labels_cover_every_known_reason():
+    """Guard against drift: a new DROP_REASONS entry without a label should fail here."""
+    from app.qa_types import DROP_REASON_LABELS, DROP_REASONS
+
+    missing = DROP_REASONS - DROP_REASON_LABELS.keys()
+    assert not missing, f"DROP_REASONS missing humanized labels: {sorted(missing)}"
+    extra = DROP_REASON_LABELS.keys() - DROP_REASONS
+    assert not extra, f"DROP_REASON_LABELS has unknown reasons: {sorted(extra)}"
+
+
+def test_drop_label_property_uses_label_when_known():
+    from app.corpus import Paper
+    from app.qa_types import PaperResult
+
+    paper = Paper(
+        slug="s", ref_num=1, category="c", title="t", first_author="a",
+        year=2020, journal="j", doi="10.1/x", pmid="1", type="RCT",
+        status="persisted_unpaywall", persisted_path=None,
+    )
+    r = PaperResult(paper=paper, drop_reason="not_in_paperclip")
+    assert r.drop_label == "not indexed by paperclip"
+
+
+def test_drop_label_property_falls_back_to_raw_reason_when_unknown():
+    from app.corpus import Paper
+    from app.qa_types import PaperResult
+
+    paper = Paper(
+        slug="s", ref_num=1, category="c", title="t", first_author="a",
+        year=2020, journal="j", doi="10.1/x", pmid="1", type="RCT",
+        status="persisted_unpaywall", persisted_path=None,
+    )
+    r = PaperResult(paper=paper, drop_reason="some_future_reason")
+    assert r.drop_label == "some_future_reason"
+
+
+def test_drop_label_empty_when_not_dropped():
+    from app.corpus import Paper
+    from app.qa_types import PaperResult
+
+    paper = Paper(
+        slug="s", ref_num=1, category="c", title="t", first_author="a",
+        year=2020, journal="j", doi="10.1/x", pmid="1", type="RCT",
+        status="persisted_unpaywall", persisted_path=None,
+    )
+    r = PaperResult(paper=paper, extract="hello", s_id="s_x", pmc="PMC1")
+    assert r.drop_label == ""

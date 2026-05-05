@@ -60,7 +60,7 @@
       {% for r in dropped %}
       <li>
         <a href="/papers/{{ r.paper.key }}">{{ r.paper.first_author }} {{ r.paper.year }} — {{ r.paper.title }}</a>
-        <span class="drop-reason">{{ r.drop_reason }}</span>
+        <span class="drop-reason">{{ r.drop_label }}</span>
       </li>
       {% endfor %}
     </ul>

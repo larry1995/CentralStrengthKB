@@ -118,8 +118,8 @@ def test_ask_post_all_dropped_renders_dropped_section_with_reasons(client):
         r = client.post("/ask", data={"q": "ankle"})
     assert r.status_code == 200
     assert "Dropped candidates" in r.text
-    assert "not_in_paperclip" in r.text
-    assert "identifier_mismatch_lookup_vs_search" in r.text
+    assert "not indexed by paperclip" in r.text
+    assert "PMID/title resolved to different papers" in r.text
     # No extracts to render
     assert "Per-paper extracts" not in r.text
 
